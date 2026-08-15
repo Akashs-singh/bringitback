@@ -1,0 +1,38 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: bringitback
+      POSTGRES_PASSWORD: bringitback
+      POSTGRES_DB: bringitback
+    ports:
+      - "5432:5432"
+    volumes:
+      - bringitback_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bringitback"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ENV: development
+      PORT: 8080
+      DATABASE_URL: postgres://bringitback:bringitback@postgres:5432/bringitback?sslmode=disable
+      JWT_SECRET: local-dev-secret-change-me
+      JWT_EXPIRY_HOURS: 168
+      COOKIE_SECURE: "false"
+      COOKIE_DOMAIN: localhost
+      ALLOWED_ORIGINS: http://localhost:3000
+    ports:
+      - "8080:8080"
+
+volumes:
+  bringitback_pgdata:
