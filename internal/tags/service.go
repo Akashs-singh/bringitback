@@ -332,6 +332,21 @@ func (s *Service) DisableTag(tagID string, ownerID uuid.UUID) error {
 	return s.db.Save(tag).Error
 }
 
+// EnableTag re-activates a previously disabled tag, making it publicly
+// visible again. Only the owning user can call this.
+func (s *Service) EnableTag(tagID string, ownerID uuid.UUID) (*OwnerTagResponse, error) {
+	tag, err := s.findOwnedTag(tagID, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	tag.Status = models.StatusActive
+	if err := s.db.Save(tag).Error; err != nil {
+		return nil, err
+	}
+	resp := toOwnerTagResponse(tag)
+	return &resp, nil
+}
+
 func (s *Service) ListScanEvents(tagID string, ownerID uuid.UUID) ([]ScanEventResponse, error) {
 	if _, err := s.findOwnedTag(tagID, ownerID); err != nil {
 		return nil, err

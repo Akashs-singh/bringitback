@@ -36,7 +36,7 @@ func Load() *Config {
 
 	cfg := &Config{
 		Env:            getEnv("ENV", "development"),
-		Port:           getEnv("PORT", "8080"),
+		Port:           getEnv("PORT", "8070"),
 		DatabaseURL:    mustGetEnv("DATABASE_URL"),
 		JWTSecret:      mustGetEnv("JWT_SECRET"),
 		JWTExpiry:      time.Duration(expiryHours) * time.Hour,

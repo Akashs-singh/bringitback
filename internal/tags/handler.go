@@ -175,6 +175,16 @@ func (h *Handler) SetFound(c *gin.Context) {
 	c.JSON(http.StatusOK, tag)
 }
 
+func (h *Handler) EnableMyTag(c *gin.Context) {
+	ownerID, _ := middleware.UserIDFromContext(c)
+	tag, err := h.service.EnableTag(c.Param("tag_id"), ownerID)
+	if err != nil {
+		h.respondTagError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, tag)
+}
+
 func (h *Handler) ListScanEvents(c *gin.Context) {
 	ownerID, _ := middleware.UserIDFromContext(c)
 	events, err := h.service.ListScanEvents(c.Param("tag_id"), ownerID)

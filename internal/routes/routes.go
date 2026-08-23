@@ -79,6 +79,7 @@ func registerTagRoutes(api *gin.RouterGroup, h *tags.Handler, requireAuth, limit
 	myTags.DELETE("/:tag_id", h.DeleteMyTag)
 	myTags.POST("/:tag_id/lost", h.SetLost)
 	myTags.POST("/:tag_id/found", h.SetFound)
+	myTags.POST("/:tag_id/enable", h.EnableMyTag)
 	myTags.GET("/:tag_id/scans", h.ListScanEvents)
 
 	// Internal tooling: mint a fresh unclaimed tag ID for a batch of
