@@ -11,6 +11,7 @@ import (
 
 var (
 	ErrEmailTaken         = errors.New("an account with this email already exists")
+	ErrPhoneTaken         = errors.New("an account with this phone number already exists")
 	ErrInvalidCredentials = errors.New("invalid email or password")
 )
 
@@ -28,13 +29,12 @@ func normalizeEmail(email string) string {
 
 func (s *Service) Signup(req SignupRequest) (*models.User, error) {
 	email := normalizeEmail(req.Email)
-
-	var existing models.User
-	err := s.db.Where("email = ?", email).First(&existing).Error
-	if err == nil {
-		return nil, ErrEmailTaken
+	var emailPtr *string
+	if email != "" {
+		emailPtr = &email
 	}
-	if !errors.Is(err, gorm.ErrRecordNotFound) {
+
+	if err := s.checkIdentifiersFree(email, req.PhoneNumber); err != nil {
 		return nil, err
 	}
 
@@ -45,21 +45,57 @@ func (s *Service) Signup(req SignupRequest) (*models.User, error) {
 
 	user := &models.User{
 		Name:         strings.TrimSpace(req.Name),
-		Email:        email,
+		Email:        emailPtr,
+		PhoneNumber:  req.PhoneNumber,
 		PasswordHash: hash,
 	}
 	if err := s.db.Create(user).Error; err != nil {
+		// A concurrent signup can win the race past the check above; the
+		// unique indexes are the source of truth, so work out which one hit.
+		if errors.Is(err, gorm.ErrDuplicatedKey) {
+			if ferr := s.checkIdentifiersFree(email, req.PhoneNumber); ferr != nil {
+				return nil, ferr
+			}
+		}
 		return nil, err
 	}
 
 	return user, nil
 }
 
+// checkIdentifiersFree returns ErrEmailTaken or ErrPhoneTaken if another
+// account already uses the given email or phone number.
+func (s *Service) checkIdentifiersFree(email, phone string) error {
+	var count int64
+	if email != "" {
+		if err := s.db.Model(&models.User{}).Where("email = ?", email).Count(&count).Error; err != nil {
+			return err
+		}
+		if count > 0 {
+			return ErrEmailTaken
+		}
+	}
+
+	if err := s.db.Model(&models.User{}).Where("phone_number = ?", phone).Count(&count).Error; err != nil {
+		return err
+	}
+	if count > 0 {
+		return ErrPhoneTaken
+	}
+	return nil
+}
+
 func (s *Service) Login(req LoginRequest) (*models.User, error) {
-	email := normalizeEmail(req.Email)
+	query := s.db
+	if req.Email != "" {
+		query = query.Where("email = ?", normalizeEmail(req.Email))
+	}
+	if req.PhoneNumber != "" {
+		query = query.Where("phone_number = ?", req.PhoneNumber)
+	}
 
 	var user models.User
-	err := s.db.Where("email = ?", email).First(&user).Error
+	err := query.First(&user).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, ErrInvalidCredentials
 	}

@@ -29,7 +29,7 @@ func (h *Handler) Signup(c *gin.Context) {
 
 	user, err := h.service.Signup(req)
 	if err != nil {
-		if errors.Is(err, ErrEmailTaken) {
+		if errors.Is(err, ErrEmailTaken) || errors.Is(err, ErrPhoneTaken) {
 			c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 			return
 		}
